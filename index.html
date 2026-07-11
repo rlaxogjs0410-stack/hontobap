@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>혼TO밥 — 혼밥 지도 프로토타입 v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --ink:#22252A;
+  --ink-soft:#5A5F66;
+  --paper:#FFFDF8;
+  --card:#FFFFFF;
+  --line:#EEE8DD;
+  --primary:#E4572E;        /* 고추장 */
+  --primary-soft:#FCEAE3;
+  --green:#2F6B4F;          /* 깻잎 */
+  --green-soft:#E4F0E9;
+  --gold:#F2B33D;
+  --map-bg:#F2EFE7;
+  --map-road:#FFFFFF;
+  --map-block:#E7E2D5;
+  --radius:16px;
+  font-size:15px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  background:#DCD6CA;
+  color:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;
+}
+.wordmark{font-family:'Black Han Sans',sans-serif;font-weight:400;letter-spacing:.5px}
+.wordmark .to{color:var(--primary)}
+
+/* ===== 폰 프레임 ===== */
+#phone{
+  width:390px;height:820px;max-height:100vh;
+  background:var(--paper);
+  border-radius:38px;overflow:hidden;position:relative;
+  box-shadow:0 30px 80px rgba(34,37,42,.35);
+  display:flex;flex-direction:column;
+}
+@media (max-width:430px){
+  body{background:var(--paper)}
+  #phone{width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+}
+header{
+  padding:18px 20px 10px;display:flex;align-items:center;justify-content:space-between;
+  background:var(--paper);z-index:5;
+}
+header h1{font-size:24px}
+.hd-right{display:flex;align-items:center;gap:8px}
+.pt-pill{
+  display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);
+  border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;
+}
+.pt-pill .dot{width:16px;height:16px;border-radius:50%;background:var(--gold);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
+.gear{
+  width:33px;height:33px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+  font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+main{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+.screen{display:none;padding-bottom:90px}
+.screen.on{display:block}
+.pad{padding:0 20px}
+h2.sec{font-size:16px;font-weight:800;margin:22px 0 10px}
+h2.sec small{font-weight:500;color:var(--ink-soft);font-size:12px;margin-left:6px}
+
+/* ===== 하단 탭 ===== */
+nav{
+  position:absolute;left:0;right:0;bottom:0;height:78px;
+  background:rgba(255,253,248,.92);backdrop-filter:blur(10px);
+  border-top:1px solid var(--line);
+  display:flex;z-index:20;padding-bottom:14px;
+}
+nav button{
+  flex:1;background:none;border:none;font-family:inherit;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11px;font-weight:600;color:#A9A49A;
+}
+nav button.on{color:var(--primary)}
+nav button .ic{font-size:21px;line-height:1}
+
+/* ===== 지도 ===== */
+#mapWrap{position:relative;height:340px;background:var(--map-bg);overflow:hidden}
+#mapSvg{position:absolute;inset:0;width:100%;height:100%}
+#kakaoMap{position:absolute;inset:0;display:none}
+#kakaoMap.on{display:block}
+.pin{
+  position:absolute;transform:translate(-50%,-100%);cursor:pointer;text-align:center;
+  transition:transform .15s;z-index:2;border:none;background:none;font-family:inherit;
+}
+.pin:hover{transform:translate(-50%,-100%) scale(1.08)}
+.pin .bub{
+  background:var(--ink);color:#fff;font-size:11px;font-weight:700;
+  padding:5px 9px;border-radius:10px;white-space:nowrap;
+  box-shadow:0 4px 10px rgba(0,0,0,.18);position:relative;display:inline-block;
+}
+.pin .bub::after{content:'';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:var(--ink);border-bottom:none}
+.pin.easy .bub{background:var(--green)}
+.pin.easy .bub::after{border-top-color:var(--green)}
+.pin.hard .bub{background:var(--primary)}
+.pin.hard .bub::after{border-top-color:var(--primary)}
+.pin.dim{opacity:.22;pointer-events:none}
+.kpin{cursor:pointer;text-align:center;border:none;background:none;font-family:inherit;transform:translateY(-6px)}
+.kpin .bub{
+  background:var(--ink);color:#fff;font-size:11px;font-weight:700;
+  padding:5px 9px;border-radius:10px;white-space:nowrap;
+  box-shadow:0 4px 10px rgba(0,0,0,.18);position:relative;display:inline-block;
+}
+.kpin .bub::after{content:'';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:var(--ink);border-bottom:none}
+.kpin.easy .bub{background:var(--green)}
+.kpin.easy .bub::after{border-top-color:var(--green)}
+.kpin.hard .bub{background:var(--primary)}
+.kpin.hard .bub::after{border-top-color:var(--primary)}
+.kpin.dim{opacity:.22;pointer-events:none}
+.me{
+  position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;
+  background:#2E7CF6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(46,124,246,.18);z-index:1;
+}
+.map-tag{
+  position:absolute;top:12px;left:12px;background:rgba(255,255,255,.9);border:1px solid var(--line);
+  border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;color:var(--ink-soft);z-index:3;
+}
+.map-connect{
+  position:absolute;right:12px;top:12px;z-index:3;
+  background:var(--ink);color:#fff;border:none;border-radius:8px;padding:6px 10px;
+  font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;
+  box-shadow:0 4px 10px rgba(0,0,0,.2);
+}
+.map-connect.live{background:var(--green)}
+
+#diffSeg{display:flex;gap:6px;padding:14px 20px 0}
+#diffSeg button{
+  flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:12px;
+  padding:9px 4px;font-size:12px;font-weight:800;color:var(--ink-soft);
+  cursor:pointer;font-family:inherit;line-height:1.3;
+}
+#diffSeg button small{display:block;font-size:9.5px;font-weight:600;opacity:.7}
+#diffSeg button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+#diffSeg button.on small{opacity:.8}
+
+#chips{display:flex;gap:8px;overflow-x:auto;padding:12px 20px 4px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+  padding:8px 14px;font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer;font-family:inherit;
+}
+.chip.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+
+.rcard{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px 16px;margin-bottom:10px;cursor:pointer;
+}
+.rcard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rcard h3{font-size:15.5px;font-weight:800}
+.rcard .cat{font-size:12px;color:var(--ink-soft);font-weight:500;margin-left:4px}
+.rcard .price{font-size:13px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.tagrow{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tg{font-size:11px;font-weight:600;background:#F5F2EA;color:#6E6857;border-radius:6px;padding:3px 7px}
+.tg.hot{background:var(--primary-soft);color:var(--primary)}
+
+.metric{display:flex;align-items:center;gap:12px;margin-top:11px}
+.sticks{display:flex;gap:2px;align-items:flex-end}
+.sticks i{display:block;width:4px;height:16px;border-radius:2px;background:#E5E0D3;transform:rotate(12deg)}
+.sticks i.f{background:var(--primary)}
+.m-label{font-size:11px;color:var(--ink-soft);font-weight:600}
+.m-label b{display:block;font-size:12.5px;color:var(--ink);font-weight:800}
+.gauge{flex:1;max-width:120px}
+.gauge .bar{height:7px;border-radius:99px;background:#EFEAE0;overflow:hidden}
+.gauge .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--gold),var(--primary))}
+.score-badge{
+  font-size:12px;font-weight:800;border-radius:8px;padding:4px 8px;white-space:nowrap;
+  background:var(--green-soft);color:var(--green);
+}
+.score-badge.mid{background:#FBF3E0;color:#B07E1E}
+.score-badge.hard{background:var(--primary-soft);color:var(--primary)}
+
+#sheetBack{
+  position:absolute;inset:0;background:rgba(20,20,20,.45);z-index:30;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+#sheetBack.on{opacity:1;pointer-events:auto}
+#sheet{
+  position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;
+  background:var(--paper);border-radius:24px 24px 0 0;z-index:31;
+  transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);
+  padding:10px 20px 30px;scrollbar-width:none;
+}
+#sheet::-webkit-scrollbar{display:none}
+#sheet.on{transform:translateY(0)}
+.grip{width:42px;height:4px;border-radius:99px;background:#DDD6C8;margin:4px auto 14px}
+.s-head h3{font-size:21px;font-weight:800}
+.s-head .cat{color:var(--ink-soft);font-size:13px;margin-top:2px}
+.scorebox{
+  margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;
+}
+.scorebox .big{display:flex;align-items:baseline;gap:6px}
+.scorebox .big b{font-size:30px;font-weight:900;color:var(--primary)}
+.scorebox .big span{font-size:12px;color:var(--ink-soft);font-weight:600}
+.breakdown{margin-top:10px;display:grid;gap:7px}
+.bd{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:12px}
+.bd .nm{color:var(--ink-soft);font-weight:600}
+.bd .bar{height:6px;border-radius:99px;background:#EFEAE0;overflow:hidden}
+.bd .bar i{display:block;height:100%;background:var(--green);border-radius:99px}
+.bd .vl{font-weight:800;text-align:right}
+.formula{font-size:10.5px;color:#A39C8D;margin-top:9px}
+.btn{
+  width:100%;border:none;border-radius:14px;padding:15px;font-size:15px;font-weight:800;
+  font-family:inherit;cursor:pointer;margin-top:14px;
+}
+.btn.pri{background:var(--primary);color:#fff}
+.btn.pri:disabled{background:#E8C9BE;cursor:default}
+.btn.ghost{background:var(--card);border:1.5px solid var(--line);color:var(--ink);margin-top:8px}
+.notice{
+  margin-top:10px;font-size:12px;color:var(--ink-soft);background:#F5F2EA;
+  border-radius:10px;padding:10px 12px;line-height:1.5;
+}
+.price-chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pchip{
+  border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;
+  font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;
+}
+.pchip:hover{border-color:var(--primary);color:var(--primary)}
+.review{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:8px;
+}
+.review .who{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700}
+.badge-dgd{font-size:10px;font-weight:800;background:var(--ink);color:var(--gold);border-radius:5px;padding:2px 6px}
+.review .stars{color:var(--gold);font-size:12px;margin-left:auto}
+.review p{font-size:13px;color:#4A4E55;margin-top:6px;line-height:1.55}
+
+.ring-card{
+  margin-top:16px;background:var(--ink);color:#fff;border-radius:20px;padding:20px;
+  display:flex;gap:18px;align-items:center;
+}
+.ring{position:relative;width:110px;height:110px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .in{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.ring .in b{font-size:19px;font-weight:900}
+.ring .in span{font-size:10px;opacity:.65}
+.ring-info{flex:1}
+.ring-info .rem{font-size:24px;font-weight:900}
+.ring-info .rem em{font-style:normal;color:var(--gold)}
+.ring-info p{font-size:12px;opacity:.7;margin-top:4px;line-height:1.5}
+.ring-info .goal-edit{
+  margin-top:10px;font-size:11.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);
+  border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-family:inherit;
+}
+.entry{
+  display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;margin-bottom:8px;
+}
+.entry .em{width:38px;height:38px;border-radius:11px;background:#F5F2EA;display:flex;
+  align-items:center;justify-content:center;font-size:18px;flex:none}
+.entry .nm{font-weight:700;font-size:14px}
+.entry .dt{font-size:11px;color:var(--ink-soft);margin-top:2px}
+.entry .amt{margin-left:auto;font-weight:800;font-size:14.5px}
+.reco{
+  background:var(--green-soft);border:1px solid #CBE2D5;border-radius:14px;padding:13px 15px;
+  margin-bottom:8px;cursor:pointer;
+}
+.reco .nm{font-weight:800;font-size:14px;color:var(--green)}
+.reco p{font-size:12px;color:#3F6B57;margin-top:3px}
+.empty{font-size:13px;color:var(--ink-soft);text-align:center;padding:22px 0;line-height:1.6}
+
+.subtabs{display:flex;gap:8px;margin-top:14px}
+.subtabs button{
+  flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px;
+  font-weight:800;font-size:13.5px;color:var(--ink-soft);cursor:pointer;font-family:inherit;
+}
+.subtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.write-btn{
+  width:100%;margin-top:12px;border:1.5px dashed #D9D2C2;background:#FBF8F0;border-radius:14px;
+  padding:12px;font-weight:700;font-size:13px;color:var(--ink-soft);cursor:pointer;font-family:inherit;
+}
+.composer{
+  margin-top:12px;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:14px;
+}
+.composer input,.composer textarea{
+  width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  font-family:inherit;font-size:13px;background:var(--paper);
+}
+.composer textarea{margin-top:8px;height:74px;resize:none}
+.composer input:focus,.composer textarea:focus{outline:none;border-color:var(--primary)}
+.composer .row{display:flex;gap:8px;margin-top:10px}
+.composer .row button{
+  flex:1;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;
+  cursor:pointer;font-family:inherit;
+}
+.composer .row .send{background:var(--primary);color:#fff}
+.composer .row .cxl{background:#F0EBDF;color:var(--ink-soft)}
+.post{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:9px;
+}
+.post .who{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}
+.post .who .lv{font-size:10px;color:var(--ink-soft);font-weight:600}
+.post h4{font-size:14.5px;font-weight:800;margin-top:7px}
+.post p{font-size:13px;color:#4A4E55;margin-top:5px;line-height:1.55}
+.actbar{display:flex;gap:6px;margin-top:11px;border-top:1px solid #F3EEE3;padding-top:9px}
+.act{
+  flex:1;border:none;background:none;font-family:inherit;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:12px;font-weight:700;color:var(--ink-soft);border-radius:9px;padding:7px 0;
+}
+.act:hover{background:#F7F4EC}
+.act.liked{color:var(--primary)}
+.act .n{font-weight:800}
+.cwrap{margin-top:10px;background:#FAF7EF;border-radius:12px;padding:10px 12px;display:none}
+.cwrap.on{display:block}
+.cmt{padding:7px 0;border-bottom:1px solid #F0EAD9}
+.cmt:last-of-type{border-bottom:none}
+.cmt .cu{font-size:11.5px;font-weight:800}
+.cmt .cu .lv{font-size:9.5px;color:var(--ink-soft);font-weight:600;margin-left:4px}
+.cmt p{font-size:12.5px;color:#4A4E55;margin-top:2px;line-height:1.5}
+.cin{display:flex;gap:6px;margin-top:9px}
+.cin input{
+  flex:1;border:1px solid var(--line);border-radius:99px;padding:8px 13px;
+  font-family:inherit;font-size:12.5px;background:#fff;
+}
+.cin input:focus{outline:none;border-color:var(--primary)}
+.cin button{
+  border:none;background:var(--ink);color:#fff;border-radius:99px;padding:0 14px;
+  font-weight:800;font-size:12px;cursor:pointer;font-family:inherit;
+}
+.mate{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:9px;
+}
+.mate .top{display:flex;justify-content:space-between;align-items:center}
+.mate h4{font-size:14.5px;font-weight:800}
+.mate .slot{font-size:11.5px;font-weight:800;color:var(--primary);background:var(--primary-soft);
+  border-radius:7px;padding:3px 8px}
+.mate p{font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.5}
+.mate .join{
+  margin-top:10px;width:100%;border:none;border-radius:10px;padding:11px;font-weight:800;
+  font-size:13.5px;background:var(--primary);color:#fff;cursor:pointer;font-family:inherit;
+}
+.mate .join.done{background:var(--green-soft);color:var(--green)}
+
+.profile{
+  margin-top:16px;background:linear-gradient(135deg,#2B2E34,#464B54);color:#fff;
+  border-radius:20px;padding:20px;
+}
+.profile .lv{font-size:11px;font-weight:800;color:var(--gold);letter-spacing:1px}
+.profile h3{font-size:20px;font-weight:900;margin-top:4px}
+.profile p{font-size:12px;opacity:.65;margin-top:6px;line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
+.stat{background:rgba(255,255,255,.09);border-radius:12px;padding:11px 6px;text-align:center}
+.stat b{font-size:17px;font-weight:900;display:block}
+.stat span{font-size:10.5px;opacity:.65}
+.myrow{
+  display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:14px;margin-bottom:8px;font-weight:700;font-size:14px;
+}
+.myrow .ar{margin-left:auto;color:#C9C2B3}
+
+#keyBack{
+  position:absolute;inset:0;background:rgba(20,20,20,.5);z-index:40;
+  display:none;align-items:center;justify-content:center;padding:24px;
+}
+#keyBack.on{display:flex}
+#keyModal{
+  background:var(--paper);border-radius:20px;padding:22px 20px;width:100%;max-width:330px;
+}
+#keyModal h3{font-size:17px;font-weight:900}
+#keyModal .step{
+  font-size:12px;color:var(--ink-soft);line-height:1.65;margin-top:10px;
+  background:#F5F2EA;border-radius:10px;padding:11px 13px;
+}
+#keyModal .step b{color:var(--ink)}
+#keyModal .step a{color:var(--primary);font-weight:700}
+#keyModal input{
+  width:100%;margin-top:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;
+  font-family:inherit;font-size:13px;background:#fff;
+}
+#keyModal input:focus{outline:none;border-color:var(--primary)}
+#keyModal .row{display:flex;gap:8px;margin-top:12px}
+#keyModal .row button{
+  flex:1;border:none;border-radius:12px;padding:13px;font-weight:800;font-size:14px;
+  cursor:pointer;font-family:inherit;
+}
+#keyModal .row .go{background:var(--primary);color:#fff}
+#keyModal .row .no{background:#F0EBDF;color:var(--ink-soft)}
+#keyStatus{font-size:11.5px;font-weight:700;margin-top:9px;min-height:16px}
+#keyStatus.ok{color:var(--green)}
+#keyStatus.err{color:var(--primary)}
+
+#toast{
+  position:absolute;left:50%;bottom:100px;transform:translateX(-50%) translateY(12px);
+  background:var(--ink);color:#fff;font-size:13px;font-weight:700;border-radius:12px;
+  padding:11px 18px;z-index:60;opacity:0;transition:all .3s;pointer-events:none;
+  white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.star-input{display:flex;gap:6px;font-size:26px;margin-top:10px;cursor:pointer;user-select:none}
+.star-input span{color:#E3DDCE}
+.star-input span.f{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div id="phone">
+  <header>
+    <h1 class="wordmark">혼<span class="to">TO</span>밥</h1>
+    <div class="hd-right">
+      <div class="pt-pill"><span class="dot">P</span><span id="ptView">1,250</span></div>
+      <button class="gear" onclick="refreshLocation()" title="내 위치로 재검색">📍</button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="screen on" id="scr-map">
+      <div id="mapWrap">
+        <svg id="mapSvg" viewBox="0 0 390 340" preserveAspectRatio="xMidYMid slice">
+          <rect width="390" height="340" fill="#F2EFE7"/>
+          <g fill="#E7E2D5">
+            <rect x="18" y="18" width="150" height="100" rx="8"/>
+            <rect x="196" y="18" width="176" height="100" rx="8"/>
+            <rect x="18" y="146" width="90" height="76" rx="8"/>
+            <rect x="136" y="146" width="118" height="76" rx="8"/>
+            <rect x="282" y="146" width="90" height="76" rx="8"/>
+            <rect x="18" y="250" width="150" height="72" rx="8"/>
+            <rect x="196" y="250" width="176" height="72" rx="8"/>
+          </g>
+          <g stroke="#FFFFFF" stroke-width="14" stroke-linecap="round">
+            <line x1="0" y1="132" x2="390" y2="132"/>
+            <line x1="0" y1="236" x2="390" y2="236"/>
+            <line x1="182" y1="0" x2="182" y2="340"/>
+            <line x1="268" y1="132" x2="268" y2="236"/>
+          </g>
+          <g font-size="10" fill="#B9B2A0" font-weight="600" font-family="sans-serif">
+            <text x="26" y="34">아주대학교</text>
+            <text x="204" y="34">원천동 먹자골목</text>
+            <text x="26" y="266">기숙사</text>
+          </g>
+        </svg>
+
+        <div id="kakaoMap"></div>
+
+        <div class="map-tag" id="mapTag">📍 위치 확인 중…</div>
+        <button id="mapConnectBtn" class="map-connect" onclick="refreshLocation()" style="display:none">🔄 재검색</button>
+        <div class="me" id="meDot" style="left:182px;top:236px"></div>
+        <div id="pins"></div>
+      </div>
+
+      <div id="diffSeg">
+        <button class="on" onclick="setDiff('all',this)">전체<small>모든 매장</small></button>
+        <button onclick="setDiff('easy',this)">🌱 쉬움<small>Lv.1~2 · 입문</small></button>
+        <button onclick="setDiff('mid',this)">🍚 보통<small>Lv.3 · 중수</small></button>
+        <button onclick="setDiff('hard',this)">🔥 어려움<small>Lv.4~5 · 독고다이</small></button>
+      </div>
+
+      <div id="chips"></div>
+
+      <div class="pad">
+        <h2 class="sec">혼밥 친화 식당 <small id="cntView"></small></h2>
+        <div id="rlist"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="scr-book">
+      <div class="pad">
+        <div class="ring-card">
+          <div class="ring">
+            <svg width="110" height="110">
+              <circle cx="55" cy="55" r="46" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+              <circle id="ringBar" cx="55" cy="55" r="46" fill="none" stroke="#F2B33D" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289"/>
+            </svg>
+            <div class="in"><b id="ringPct">0%</b><span>사용</span></div>
+          </div>
+          <div class="ring-info">
+            <div class="rem">잔여 <em id="remView">0</em>원</div>
+            <p id="bookMeta"></p>
+            <button class="goal-edit" onclick="editGoal()">목표 식비 수정</button>
+          </div>
+        </div>
+
+        <h2 class="sec">🌿 남은 예산으로 갈 수 있는 곳 <small>AI 추천</small></h2>
+        <div id="recoList"></div>
+
+        <h2 class="sec">이번 달 기록 <small>체크인하면 탭 한 번으로 입력돼요</small></h2>
+        <div id="entryList"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="scr-comm">
+      <div class="pad">
+        <div class="subtabs">
+          <button class="on" onclick="commTab(0,this)">혼밥 팁</button>
+          <button onclick="commTab(1,this)">동행 모집</button>
+        </div>
+        <div id="commTipsWrap" style="margin-top:2px">
+          <button class="write-btn" onclick="toggleComposer()">✏️ 혼밥 팁 글쓰기 · 채택되면 +200P</button>
+          <div id="composerBox" style="display:none" class="composer">
+            <input id="cpTitle" maxlength="40" placeholder="제목 (예: 라멘집 혼밥 꿀팁)">
+            <textarea id="cpBody" maxlength="300" placeholder="독고다이 동료들에게 알려주고 싶은 팁을 적어주세요."></textarea>
+            <div class="row">
+              <button class="cxl" onclick="toggleComposer(false)">취소</button>
+              <button class="send" onclick="submitPost()">등록하기</button>
+            </div>
+          </div>
+          <div id="commTips" style="margin-top:12px"></div>
+        </div>
+        <div id="commMates" style="margin-top:12px;display:none"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="scr-my">
+      <div class="pad">
+        <div class="profile">
+          <div class="lv">DOKGODAI · LV.2</div>
+          <h3>독고다이 혼밥러 님</h3>
+          <p>방문 체크인 인증을 완료한 진짜 혼밥러만 리뷰를 남길 수 있어요.<br>다음 등급(Lv.3 고독한 미식가)까지 체크인 4회 남았어요.</p>
+          <div class="stats">
+            <div class="stat"><b id="stCheck">8</b><span>체크인</span></div>
+            <div class="stat"><b id="stReview">6</b><span>인증 리뷰</span></div>
+            <div class="stat"><b id="stPt">1,250</b><span>포인트</span></div>
+          </div>
+        </div>
+        <h2 class="sec">내 활동</h2>
+        <div class="myrow">🎟️ 혼밥러 전용 할인 쿠폰함 <span class="ar">›</span></div>
+        <div class="myrow">🧾 이번 달 혼밥 패턴 리포트 <span class="ar">›</span></div>
+        <div class="myrow">🏅 매장 제보하고 포인트 받기 <span class="ar">›</span></div>
+        <div class="myrow">⚙️ 프리미엄 (광고 없이 보기) <span class="ar">›</span></div>
+        <p style="font-size:11px;color:#B3AC9C;margin-top:14px;line-height:1.6">
+          ※ 본 화면은 사업계획서 검증용 프로토타입입니다. 추천 결과에서 제휴 식당은 항상 [제휴] 표기와 함께
+          혼밥 친화도·예산 적합도 점수를 병행 표시합니다.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <div id="sheetBack" onclick="closeSheet()"></div>
+  <div id="sheet"></div>
+
+  <div id="keyBack">
+    <div id="keyModal">
+      <h3>📍 위치 권한이 필요해요</h3>
+      <div class="step" id="keyStepText">
+        혼TO밥은 <b>내 주변 혼밥 친화 식당</b>을 실시간으로 찾아드려요.<br><br>
+        브라우저/기기 설정에서 위치 권한을 허용한 뒤, 아래 버튼을 눌러 다시 시도해주세요.
+      </div>
+      <div id="keyStatus"></div>
+      <div class="row">
+        <button class="no" onclick="closeKeyModal()">닫기</button>
+        <button class="go" onclick="refreshLocation()">다시 시도</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <nav>
+    <button class="on" onclick="go('map',this)"><span class="ic">🗺️</span>혼밥지도</button>
+    <button onclick="go('book',this)"><span class="ic">🧮</span>가계부</button>
+    <button onclick="go('comm',this)"><span class="ic">💬</span>사랑방</button>
+    <button onclick="go('my',this)"><span class="ic">👤</span>MY</button>
+  </nav>
+</div>
+
+<script>
+/* ============ 카카오 설정 ============ */
+/* 발급받은 카카오 디벨로퍼스 "JavaScript 키"를 여기 넣으세요.
+   ※ 실제 배포 시 이 키가 실행 파일 안에 그대로 노출되므로,
+      카카오 디벨로퍼스 콘솔에서 "플랫폼 → Web" 도메인 등록을 반드시 해두어야
+      다른 도메인에서의 무단 호출을 막을 수 있습니다(도메인 화이트리스트가 유일한 방어선). */
+const KAKAO_JS_KEY = "여기에_발급받은_JavaScript_키를_붙여넣으세요";
+const SEARCH_RADIUS_M = 1000;      // 검색 반경 (m)
+const FALLBACK_LAT = 37.27990;     // GPS 실패 시 대체 좌표: 아주대 정문
+const FALLBACK_LNG = 127.04480;
+
+/* 실시간 검색 결과는 리뷰 데이터가 없어 혼밥 지수를 계산할 수 없다.
+   카테고리 키워드로 대략적인 초기값을 부여하는 임시 로직 — 실제 서비스에서는
+   체크인·리뷰 데이터가 쌓이는 대로 이 값을 실측치로 교체해야 한다. */
+const CATEGORY_HEURISTIC = [
+  {kw:/국밥|해장|백반|분식|버거|패스트푸드|김밥/, seat:82, nunchi:18, revisit:85, tags:["1인 메뉴","빠른 회전"]},
+  {kw:/라멘|돈카츠|카츠|초밥|스시|우동|소바/,      seat:86, nunchi:14, revisit:82, tags:["바 좌석","1인 메뉴"]},
+  {kw:/카페|베이커리|브런치|디저트/,               seat:60, nunchi:30, revisit:70, tags:["조용한 편"]},
+  {kw:/고기|구이|삼겹|곱창|갈비|전골|찜/,          seat:32, nunchi:74, revisit:62, tags:[]},
+  {kw:/치킨|호프|주점|술집/,                        seat:36, nunchi:64, revisit:60, tags:["빠른 회전"]},
+  {kw:/마라|중식|중국음식/,                         seat:80, nunchi:18, revisit:80, tags:["1인 메뉴","키오스크"]},
+];
+function guessHonbabStats(categoryName, placeName){
+  const text = `${categoryName} ${placeName}`;
+  const hit = CATEGORY_HEURISTIC.find(c=>c.kw.test(text));
+  return hit || {seat:55, nunchi:45, revisit:70, tags:[]};
+}
+const EMOJI_BY_KEYWORD = [
+  [/국밥|해장/,"🍲"],[/라멘|우동|소바/,"🍜"],[/돈카츠|카츠/,"🍱"],[/초밥|스시/,"🍣"],
+  [/버거/,"🍔"],[/치킨|호프/,"🍗"],[/카페|베이커리|디저트/,"🥐"],[/고기|구이|삼겹|갈비/,"🥩"],
+  [/곱창/,"🍢"],[/분식|떡볶이/,"🥟"],[/마라|중식/,"🌶️"],[/족발|보쌈/,"🐷"],
+];
+function emojiFor(categoryName){
+  const hit = EMOJI_BY_KEYWORD.find(([re])=>re.test(categoryName));
+  return hit ? hit[1] : "🍽️";
+}
+
+/* ============ 데이터 ============ */
+const TAGS = ["1인석","바 좌석","키오스크","1인 메뉴","조용한 편","빠른 회전"];
+
+/* 아래 SHOPS는 API 연동 실패 시 보여줄 폴백(오프라인 시연용) 샘플입니다.
+   정상 동작 시에는 fetchNearbyShops()가 실시간 검색 결과로 이 배열을 대체합니다. */
+const FALLBACK_SHOPS = [
+{id:1,name:"태화장",cat:"국밥·해장",em:"🍲",price:8000,x:60,y:100,lat:37.2761244,lng:127.042713,
+  tags:["1인석","빠른 회전"],seat:88,nunchi:14,revisit:90,
+  rv:[{u:"조용한한끼",lv:"Lv.4",s:5,t:"20년 전통 돼지국밥집인데 혼자 온 손님이 많아서 전혀 어색하지 않아요. 섞박지 무제한이라 해장으로 최고."},
+      {u:"원천동주민",lv:"Lv.2",s:4,t:"아침 일찍 가면 웨이팅 없이 먹을 수 있어요. 국밥은 역시 혼밥 진입장벽이 낮은 메뉴죠."}]}, 
+ {id:2,name:"카네카츠",cat:"돈카츠",em:"🍱",price:8000,x:230,y:95,lat:37.2790098,lng:127.042675,
+  tags:["1인석","바 좌석","빠른 회전"],seat:90,nunchi:10,revisit:85,
+  rv:[{u:"독고미식",lv:"Lv.3",s:5,t:"U자형 바 테이블이라 완전 혼밥 특화. 카레랑 공기밥 무료 리필까지 되니 가성비도 최고예요."}]}, 
+ {id:3,name:"키와마루아지",cat:"라멘",em:"🍜",price:7500,x:330,y:80,lat:37.2761223,lng:127.0425581,
+  tags:["바 좌석","1인 메뉴","빠른 회전"],seat:86,nunchi:15,revisit:88,
+  rv:[{u:"혼밥9단",lv:"Lv.5",s:5,t:"일본 라멘집 정취 그대로. 좁은 매장이라 혼밥러들끼리 자연스럽게 나란히 앉아 먹어요."}]}, 
+ {id:4,name:"로마경양식",cat:"경양식",em:"🥩",price:9000,x:100,y:190,lat:37.274988,lng:127.0292783,
+  tags:["바 좌석"],seat:58,nunchi:44,revisit:70,
+  rv:[{u:"눈치체크봇",lv:"Lv.2",s:3,t:"옛날 스타일 왕돈까스 맛은 좋은데 회식팀이 많은 시간대엔 좀 붐벼요. 이른 시간 추천."}]}, 
+ {id:5,name:"미스터쉐프",cat:"한식·두루치기(2인↑)",em:"🍯",price:14000,x:310,y:190,lat:37.279147,lng:127.042653,
+  tags:[],seat:38,nunchi:72,revisit:66,
+  rv:[{u:"동행구함",lv:"Lv.1",s:3,t:"두루치기가 2인분부터라 혼자는 살짝 애매해요. 사랑방에서 동행 구해서 다녀왔어요."}]}, 
+ {id:6,name:"떡장",cat:"분식",em:"🥟",price:5500,x:90,y:290,lat:37.279158,lng:127.0428344,
+  tags:["1인 메뉴","빠른 회전"],seat:80,nunchi:18,revisit:91,
+  rv:[{u:"기숙사생",lv:"Lv.2",s:5,t:"판떡볶이 1인분에 순대까지 시켜도 부담 없는 가격. 아주대 메인도로라 혼밥러들이 늘 보여요."}]}, 
+ {id:7,name:"우만동 족발집",cat:"족발·보쌈",em:"🐷",price:16000,x:290,y:300,lat:37.278179,lng:127.0432114,
+  tags:["빠른 회전"],seat:34,nunchi:60,revisit:76,
+  rv:[{u:"고요한점심",lv:"Lv.3",s:4,t:"족발로 유명한 곳인데 소자 메뉴가 있어서 혼자서도 시도해볼 만해요. 매운맛 불족발도 인기."}]}, 
+ {id:8,name:"아맛집",cat:"한식·백반",em:"🍚",price:6000,x:40,y:210,lat:37.2759554,lng:127.0427115,
+  tags:["1인 메뉴","빠른 회전"],seat:80,nunchi:25,revisit:85,
+  rv:[{u:"백반러버",lv:"Lv.3",s:4,t:"집밥 느낌 나는 아맛집정식이 있어서 혼자 가도 전혀 부담 없어요. 점심 회전이 빨라요."}]}, 
+ {id:9,name:"수해복",cat:"중식·마라탕",em:"🌶️",price:10500,x:150,y:70,lat:37.2785206,lng:127.044252,
+  tags:["1인 메뉴","키오스크","빠른 회전"],seat:82,nunchi:16,revisit:86,
+  rv:[{u:"마라중독",lv:"Lv.4",s:5,t:"마라탕은 애초에 1인 그릇 단위라 혼밥 최적. 키오스크로 재료만 담으면 끝."}]}, 
+ {id:10,name:"준스시",cat:"일식·초밥",em:"🍣",price:15000,x:355,y:150,lat:37.2745139,lng:127.0426316,
+  tags:["바 좌석","1인석","조용한 편"],seat:90,nunchi:14,revisit:78,
+  rv:[{u:"독고미식",lv:"Lv.3",s:5,t:"카운터 좌석 위주라 오히려 혼자가 정석. 셰프님과 한두 마디가 전부라 편해요."}]}, 
+ {id:11,name:"파스타 앤 그릴",cat:"양식·파스타",em:"🍝",price:13000,x:200,y:180,lat:37.2784697,lng:127.0435186,
+  tags:["1인 메뉴","조용한 편"],seat:66,nunchi:38,revisit:75,
+  rv:[{u:"양식탐험가",lv:"Lv.2",s:4,t:"세트메뉴가 유명하지만 1인 파스타 단품도 가능해요. 평일 낮엔 한적해서 편하게 먹었어요."}]}, 
+ {id:12,name:"하루포케",cat:"양식·포케",em:"🥗",price:11500,x:250,y:250,lat:37.2787123,lng:127.0434627,
+  tags:["1인 메뉴","바 테이블","조용한 편"],seat:65,nunchi:12,revisit:88,
+  rv:[{u:"조용한한끼",lv:"Lv.4",s:5,t:"칸막이 있는 바 테이블이 있어서 눈치 볼 필요가 전혀 없어요. 신선한 포케라 가볍게 먹기 좋아요."}]}, 
+ {id:13,name:"프랭크버거",cat:"버거·패스트푸드",em:"🍔",price:4900,x:130,y:320,lat:37.2750162,lng:127.044523,
+  tags:["키오스크","1인 메뉴","빠른 회전"],seat:87,nunchi:9,revisit:93,
+  rv:[{u:"기숙사생",lv:"Lv.2",s:5,t:"저렴한 버거인데 맛은 확실. 키오스크 주문이라 말 한마디 없이도 식사 가능해요."}]}, 
+ {id:14,name:"미쳐버린파닭",cat:"치킨·호프",em:"🍗",price:18000,x:60,y:150,lat:37.2771654,lng:127.0441451,
+  tags:["빠른 회전"],seat:36,nunchi:64,revisit:64,
+  rv:[{u:"혼맥도전자",lv:"Lv.1",s:4,t:"친절한 사장님이 치킨무 대신 파를 더 챙겨주세요. 저녁엔 단체 손님이 많아 낮 시간 추천."}]},
+ {id:15,name:"서울곱창",cat:"곱창·구이",em:"🍢",price:22000,x:230,y:310,lat:37.2770333,lng:127.0433222,
+  tags:[],seat:28,nunchi:82,revisit:60,
+  rv:[{u:"동행구함",lv:"Lv.1",s:3,t:"곱창전골이 유명하지만 혼자는 최종 보스급 난이도. 사랑방에서 동행 구해서 가는 걸 추천합니다."}]}, 
+ {id:16,name:"카페쿠츠",cat:"카페·브런치",em:"🥐",price:6500,x:330,y:250,lat:37.2780053,lng:127.0448178,
+  tags:["조용한 편"],seat:60,nunchi:30,revisit:72,
+  rv:[{u:"고요한점심",lv:"Lv.3",s:4,t:"소금빵이랑 딸기케이크 먹으러 자주 가요. 매장이 작아서 노트북 작업은 어렵지만 조용해서 혼자 있기 좋아요."}]},
+]; 
+
+FALLBACK_SHOPS.forEach(s=>{ s.score = Math.round(s.seat*.3 + (100-s.nunchi)*.3 + s.revisit*.4); });
+
+/* 화면 전체가 참조하는 실제 데이터 배열. 초기값은 폴백이며,
+   fetchNearbyShops() 성공 시 내용물이 실시간 검색 결과로 교체된다. */
+let SHOPS = FALLBACK_SHOPS;
+
+const TIPS=[
+ {id:101,u:"혼밥9단",lv:"독고다이 Lv.5",h:"고깃집 혼밥, 오후 2~4시를 노리세요",
+  p:"브레이크타임 직전이 눈치 지수 최저 구간입니다. 1인분 안 되는 집도 이 시간엔 유연하게 받아주는 곳 많아요.",
+  likes:128,liked:false,
+  cmts:[
+    {u:"조용한한끼",lv:"Lv.4",t:"이거 진짜예요. 3시 고깃집은 거의 전세 낸 기분"},
+    {u:"기숙사생",lv:"Lv.2",t:"수업 없는 화요일에 시도해봐야겠다 🔥"},
+  ]},
+ {id:102,u:"조용한한끼",lv:"독고다이 Lv.4",h:"바 좌석 유무는 리뷰 사진 3장이면 파악 끝",
+  p:"매장 사진 탭에서 카운터 방향 사진만 보면 됩니다. 혼TO밥 태그에 '바 좌석' 있으면 그냥 믿고 가세요. 인증 유저만 태그 달 수 있어서 광고 없음.",
+  likes:96,liked:false,
+  cmts:[
+    {u:"독고미식",lv:"Lv.3",t:"인증 태그 시스템 덕분에 뽑기 실패가 없어졌어요"},
+  ]},
+ {id:103,u:"기숙사생",lv:"독고다이 Lv.2",h:"이번 달 식비 21만원으로 버틴 후기",
+  p:"가계부에서 잔여 예산 추천만 따라갔더니 하루 평균 7,800원. 체크인하면 금액이 탭 한 번에 들어가서 기록을 안 까먹게 돼요.",
+  likes:71,liked:false,
+  cmts:[
+    {u:"혼밥9단",lv:"Lv.5",t:"분식 1번지 지분이 크겠는데요 ㅋㅋ"},
+    {u:"눈치체크봇",lv:"Lv.2",t:"저도 이번 달 도전합니다. 목표 25만원!"},
+  ]},
+];
+const MATES=[
+ {h:"모두의 쭈꾸미 2인분 같이 드실 분",p:"오늘 18:30 · 원천동 먹자골목 · 쭈꾸미 2인+계란찜 반반",slot:"1/2",done:false},
+ {h:"금요일 점심 훠궈 동행 구해요",p:"금 12:00 · 아주대 정문 · 각자 계산, 조용히 먹실 분 환영",slot:"2/4",done:false},
+ {h:"양꼬치+꿔바로우 나눠먹기",p:"토 19:00 · 매탄동 · 독고다이 Lv.2 이상만",slot:"3/4",done:true},
+];
+
+/* ============ 상태 ============ */
+let state = {
+  goal:300000, spent:88000, pt:1250, checked:{}, filters:new Set(), diff:"all",
+  entries:[
+    {em:"🍜",nm:"라멘 바 유키",dt:"7월 5일 · 체크인 인증",amt:11000},
+    {em:"🥟",nm:"분식 1번지",dt:"7월 3일 · 체크인 인증",amt:7000},
+    {em:"🍲",nm:"국밥은 혼자",dt:"7월 1일 · 체크인 인증",amt:9000},
+  ]
+};
+
+/* ============ 공통 ============ */
+const $=q=>document.querySelector(q);
+const won=n=>n.toLocaleString("ko-KR");
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200);}
+function go(id,btn){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+  $("#scr-"+id).classList.add("on");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+  $("#main").scrollTop=0;
+  if(id==="book") renderBook();
+  if(id==="map" && kmap) setTimeout(()=>kmap.relayout(),50);
+}
+function scoreClass(s){return s>=80?"":(s>=65?"mid":"hard");}
+function scoreWord(s){return s>=80?"혼밥 천국":(s>=65?"무난해요":"난이도 높음");}
+function esc(t){const d=document.createElement("div");d.textContent=t;return d.innerHTML;}
+
+/* ============ 카카오맵 SDK 로드 + GPS + 실시간 검색 ============ */
+let kmap=null, koverlays=[], kakaoLoaded=false, myLatLng=null;
+
+function openKeyModal(){$("#keyBack").classList.add("on");}
+function closeKeyModal(){$("#keyBack").classList.remove("on");}
+
+/* SDK는 앱 시작 시 1회만 로드. services 라이브러리를 포함해야 장소검색 가능 */
+function loadKakaoSdk(){
+  return new Promise((resolve,reject)=>{
+    if(kakaoLoaded){resolve();return;}
+    if(!KAKAO_JS_KEY || KAKAO_JS_KEY.includes("여기에")){
+      reject(new Error("KAKAO_JS_KEY가 설정되지 않았습니다."));return;
+    }
+    const sc=document.createElement("script");
+    sc.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(KAKAO_JS_KEY)}&libraries=services&autoload=false`;
+    sc.onload=()=>{ kakao.maps.load(()=>{ kakaoLoaded=true; resolve(); }); };
+    sc.onerror=()=>reject(new Error("카카오 SDK 로드 실패"));
+    document.head.appendChild(sc);
+  });
+}
+
+/* 브라우저 GPS로 현재 위치 획득. 실패 시 아주대 정문 좌표로 폴백 */
+function getMyLocation(){
+  return new Promise((resolve)=>{
+    if(!navigator.geolocation){ resolve({lat:FALLBACK_LAT,lng:FALLBACK_LNG,denied:true}); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos=>resolve({lat:pos.coords.latitude,lng:pos.coords.longitude,denied:false}),
+      ()=>resolve({lat:FALLBACK_LAT,lng:FALLBACK_LNG,denied:true}),
+      {enableHighAccuracy:true,timeout:8000,maximumAge:60000}
+    );
+  });
+}
+
+/* 앱 진입점: GPS → SDK 로드 → 지도 생성 → 주변 음식점 실시간 검색 */
+async function initLocationAndMap(){
+  $("#mapTag").textContent="📍 위치 확인 중…";
+  const loc = await getMyLocation();
+  myLatLng = loc;
+
+  try{
+    await loadKakaoSdk();
+  }catch(e){
+    $("#mapTag").textContent="📍 지도 연결 실패 · 샘플 데이터 표시 중";
+    toast("카카오맵 연결에 실패해 샘플 데이터로 보여드려요");
+    renderChips();renderMap();
+    return;
+  }
+
+  initKakaoMap(loc);
+
+  if(loc.denied){
+    $("#mapTag").textContent="📍 위치 권한 없음 · 아주대 앞 기준";
+    openKeyModal(); // 위치 권한 안내
+  }
+
+  await fetchNearbyShops(loc);
+}
+
+function refreshLocation(){
+  closeKeyModal();
+  toast("내 위치로 다시 검색할게요 📍");
+  initLocationAndMap();
+}
+
+function initKakaoMap(loc){
+  const el=$("#kakaoMap");
+  el.classList.add("on");
+  $("#mapSvg").style.display="none";
+  $("#meDot").style.display="none";
+  $("#pins").innerHTML="";
+  $("#mapConnectBtn").style.display="block";
+
+  kmap=new kakao.maps.Map(el,{
+    center:new kakao.maps.LatLng(loc.lat,loc.lng),
+    level:4
+  });
+  const meEl=document.createElement("div");
+  meEl.style.cssText="width:14px;height:14px;border-radius:50%;background:#2E7CF6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(46,124,246,.18)";
+  new kakao.maps.CustomOverlay({map:kmap,position:new kakao.maps.LatLng(loc.lat,loc.lng),content:meEl,zIndex:1});
+}
+
+/* 카카오 로컬 서비스(Places)로 현재 위치 반경 내 음식점(FD6) 실시간 검색.
+   JS SDK 내장 라이브러리이므로 REST 키가 아닌 JavaScript 키로 클라이언트에서 바로 호출 가능. */
+function fetchNearbyShops(loc){
+  return new Promise((resolve)=>{
+    if(!kakao?.maps?.services){ resolve(); return; }
+    const ps = new kakao.maps.services.Places();
+    $("#mapTag").textContent="📍 주변 음식점 검색 중…";
+    ps.categorySearch("FD6", (data, status)=>{
+      if(status !== kakao.maps.services.Status.OK || !data.length){
+        $("#mapTag").textContent="📍 주변 검색 결과 없음 · 샘플 데이터 표시 중";
+        toast("주변 검색 결과가 없어 샘플로 보여드려요");
+        SHOPS = FALLBACK_SHOPS;
+        renderChips();renderMap();
+        resolve();
+        return;
+      }
+      SHOPS = data.map((p, i)=>{
+        const st = guessHonbabStats(p.category_name, p.place_name);
+        const score = Math.round(st.seat*.3 + (100-st.nunchi)*.3 + st.revisit*.4);
+        return {
+          id: p.id || `kakao-${i}`,
+          name: p.place_name,
+          cat: (p.category_name||"").split(">").pop().trim() || "음식점",
+          em: emojiFor(p.category_name||""),
+          price: null,               // 카카오 API는 가격 정보를 제공하지 않음 — 상세페이지 안내로 대체
+          lat: parseFloat(p.y),
+          lng: parseFloat(p.x),
+          x: 0, y: 0,                // 목업 SVG 좌표는 미사용(실제 지도 모드라 무의미)
+          tags: st.tags,
+          seat: st.seat, nunchi: st.nunchi, revisit: st.revisit, score,
+          placeUrl: p.place_url,
+          addr: p.road_address_name || p.address_name || "",
+          rv: []                     // 실시간 검색 결과는 아직 인증 리뷰 없음(체크인 누적 전)
+        };
+      });
+      $("#mapTag").textContent=`📍 내 주변 ${SEARCH_RADIUS_M}m · 음식점 ${SHOPS.length}곳`;
+      renderChips();renderMap();
+      resolve();
+    }, {
+      location: new kakao.maps.LatLng(loc.lat, loc.lng),
+      radius: SEARCH_RADIUS_M,
+      sort: kakao.maps.services.SortBy.DISTANCE
+    });
+  });
+}
+function renderKakaoPins(){
+  if(!kmap)return;
+  koverlays.forEach(o=>o.setMap(null));koverlays=[];
+  const visIds=new Set(visibleShops().map(s=>s.id));
+  SHOPS.forEach(s=>{
+    const cls=s.score>=80?"easy":(s.score<65?"hard":"");
+    const div=document.createElement("div");
+    div.className=`kpin ${cls} ${visIds.has(s.id)?"":"dim"}`;
+    div.innerHTML=`<span class="bub">${s.em} ${s.score}</span>`;
+    div.onclick=()=>openSheet(s.id);
+    const ov=new kakao.maps.CustomOverlay({
+      map:kmap,position:new kakao.maps.LatLng(s.lat,s.lng),content:div,yAnchor:1,zIndex:2
+    });
+    koverlays.push(ov);
+  });
+}
+
+/* ============ 지도 화면 ============ */
+function setDiff(d,btn){
+  state.diff=d;
+  document.querySelectorAll("#diffSeg button").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+  renderMap();
+  const word={all:"전체",easy:"쉬움 (Lv.1~2)",mid:"보통 (Lv.3)",hard:"어려움 (Lv.4~5)"}[d];
+  toast(`난이도 필터: ${word}`);
+}
+function diffOf(score){
+  const lv=sticks(score).lv;
+  return lv<=2?"easy":lv===3?"mid":"hard";
+}
+function renderChips(){
+  $("#chips").innerHTML = TAGS.map(t=>
+    `<button class="chip ${state.filters.has(t)?'on':''}" onclick="togFilter('${t}')">${t}</button>`).join("");
+}
+function togFilter(t){
+  state.filters.has(t)?state.filters.delete(t):state.filters.add(t);
+  renderChips();renderMap();
+}
+function visibleShops(){
+  const f=[...state.filters];
+  return SHOPS.filter(s=>
+    f.every(t=>s.tags.includes(t)) &&
+    (state.diff==="all" || diffOf(s.score)===state.diff)
+  );
+}
+function sticks(score){
+  const lv = score>=85?1:score>=75?2:score>=65?3:score>=50?4:5;
+  let h="";for(let i=1;i<=5;i++)h+=`<i class="${i<=lv?'f':''}"></i>`;
+  return {html:h,lv};
+}
+function renderMap(){
+  const vis=visibleShops(); const visIds=new Set(vis.map(s=>s.id));
+  $("#pins").innerHTML = (kmap || !SHOPS.length || SHOPS[0].x===undefined) ? "" : SHOPS.map(s=>{
+    const cls = s.score>=80?"easy":(s.score<65?"hard":"");
+    return `<button class="pin ${cls} ${visIds.has(s.id)?'':'dim'}" style="left:${s.x}px;top:${s.y}px"
+      onclick="openSheet(${s.id})"><span class="bub">${s.em} ${s.score}</span></button>`;
+  }).join("");
+  renderKakaoPins();
+  $("#cntView").textContent = `${vis.length}곳 · 혼밥 지수 순`;
+  $("#rlist").innerHTML = vis.sort((a,b)=>b.score-a.score).map(s=>{
+    const st=sticks(s.score);
+    return `<div class="rcard" onclick="openSheet(${s.id})">
+      <div class="top">
+        <div><h3>${s.em} ${s.name}<span class="cat">${s.cat}</span></h3></div>
+        <div class="price">${s.price!=null ? '평균 '+won(s.price)+'원' : '가격 정보 없음'}</div>
+      </div>
+      <div class="tagrow">${s.tags.map(t=>`<span class="tg ${state.filters.has(t)?'hot':''}">#${t}</span>`).join("")}</div>
+      <div class="metric">
+        <span class="score-badge ${scoreClass(s.score)}">혼밥 지수 ${s.score} · ${scoreWord(s.score)}</span>
+        <div class="m-label">난이도 Lv.${st.lv}<div class="sticks" style="margin-top:3px">${st.html}</div></div>
+        <div class="gauge"><div class="m-label" style="margin-bottom:3px">눈치 ${s.nunchi}%</div>
+          <div class="bar"><i style="width:${s.nunchi}%"></i></div></div>
+      </div>
+    </div>`;
+  }).join("") || `<div class="empty">조건에 맞는 매장이 아직 없어요.<br>새 매장을 제보하면 <b>+500P</b>를 드려요! 🏅</div>`;
+}
+
+/* ============ 상세 시트 ============ */
+let curShop=null;
+function openSheet(id){
+  curShop=SHOPS.find(s=>s.id===id);
+  drawSheet();
+  $("#sheetBack").classList.add("on");$("#sheet").classList.add("on");
+}
+function closeSheet(){$("#sheetBack").classList.remove("on");$("#sheet").classList.remove("on");}
+function drawSheet(){
+  const s=curShop, done=state.checked[s.id];
+  $("#sheet").innerHTML=`
+    <div class="grip"></div>
+    <div class="s-head">
+      <h3>${s.em} ${s.name}</h3>
+      <div class="cat">${s.cat}${s.price!=null ? ' · 평균 '+won(s.price)+'원' : ''}${s.addr ? ' · '+s.addr : ''}</div>
+      <div class="tagrow" style="margin-top:9px">${s.tags.map(t=>`<span class="tg">#${t}</span>`).join("")}</div>
+      ${s.placeUrl ? `<a href="${s.placeUrl}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--primary)">카카오맵에서 상세 정보 보기 →</a>` : ""}
+    </div>
+    <div class="scorebox">
+      <div class="big"><b>${s.score}</b><span>혼밥 난이도 지수 · ${scoreWord(s.score)}</span></div>
+      <div class="breakdown">
+        <div class="bd"><span class="nm">좌석 형태 (30%)</span><div class="bar"><i style="width:${s.seat}%"></i></div><span class="vl">${s.seat}</span></div>
+        <div class="bd"><span class="nm">눈치 점수 (30%)</span><div class="bar"><i style="width:${100-s.nunchi}%"></i></div><span class="vl">${100-s.nunchi}</span></div>
+        <div class="bd"><span class="nm">재방문율 (40%)</span><div class="bar"><i style="width:${s.revisit}%"></i></div><span class="vl">${s.revisit}</span></div>
+      </div>
+      <div class="formula">* 좌석형태 30% + 눈치점수 30% + 재방문율 40% 가중 평균 · 체크인 인증 리뷰만 반영</div>
+    </div>
+    <div id="checkArea">
+      ${done
+        ? `<button class="btn pri" disabled>✅ 오늘 체크인 완료 (쿨다운 24시간)</button>`
+        : `<button class="btn pri" onclick="checkin()">📍 혼밥 체크인 (GPS 인증)</button>
+           <div class="notice">매장 반경 <b>50m 이내</b>에서만 체크인할 수 있어요. 체크인한 독고다이만
+           리뷰·태그를 남기고, 식사 금액을 탭 한 번으로 가계부에 기록할 수 있어요. <b>+100P</b></div>`}
+    </div>
+    <h2 class="sec">독고다이 인증 리뷰 <small>방문 인증 유저만 작성 가능</small></h2>
+    <div id="rvList">${s.rv.length ? s.rv.map(r=>`
+      <div class="review">
+        <div class="who"><span class="badge-dgd">독고다이</span>${r.u}<span style="color:#A9A49A;font-weight:500;font-size:11px">${r.lv}</span>
+        <span class="stars">${"★".repeat(r.s)}${"☆".repeat(5-r.s)}</span></div>
+        <p>${r.t}</p>
+      </div>`).join("") : `<div class="empty">아직 인증 리뷰가 없어요.<br>첫 체크인으로 이 매장의 혼밥 지수를 직접 만들어보세요! 🥢</div>`}
+    </div>
+    <button class="btn ghost" onclick="closeSheet()">닫기</button>`;
+}
+function checkin(){
+  const area=$("#checkArea");
+  area.innerHTML=`<button class="btn pri" disabled>📡 위치 확인 중…</button>`;
+  setTimeout(()=>{
+    area.innerHTML=`<button class="btn pri" disabled>📡 매장 반경 32m · 인증 성공!</button>`;
+    setTimeout(()=>{
+      state.checked[curShop.id]=true;
+      state.pt+=100; syncPt();
+      $("#stCheck").textContent=+$("#stCheck").textContent+1;
+      toast("체크인 완료! +100P 적립 🎉");
+      const p=curShop.price;
+      const chips = p!=null
+        ? `<button class="pchip" onclick="addSpend(${p})">${won(p)}원</button>
+           <button class="pchip" onclick="addSpend(${p+2000})">${won(p+2000)}원</button>
+           <button class="pchip" onclick="addSpend(${p+4000})">${won(p+4000)}원</button>
+           <button class="pchip" onclick="addSpendCustom()">직접 입력</button>`
+        : `<button class="pchip" onclick="addSpendCustom()">금액 직접 입력</button>`;
+      area.innerHTML=`
+        <div class="notice" style="background:var(--green-soft);color:#2F6B4F">
+          ✅ 체크인 완료! 얼마 나오셨어요? <b>탭 한 번</b>이면 가계부에 기록돼요.</div>
+        <div class="price-chips">${chips}</div>
+        <div id="afterSpend"></div>`;
+    },800);
+  },1100);
+}
+function addSpend(amt){
+  state.spent+=amt;
+  const now=new Date();
+  state.entries.unshift({em:curShop.em,nm:curShop.name,dt:`${now.getMonth()+1}월 ${now.getDate()}일 · 체크인 인증`,amt});
+  toast(`${won(amt)}원 기록! 잔여 예산 ${won(state.goal-state.spent)}원`);
+  $("#checkArea").innerHTML=`
+    <div class="notice" style="background:var(--green-soft);color:#2F6B4F">
+      🧾 <b>${won(amt)}원</b>이 가계부에 기록됐어요. 이제 별점 리뷰를 남겨주세요!</div>
+    <div class="star-input" id="starIn">${[1,2,3,4,5].map(i=>`<span onclick="setStar(${i})">★</span>`).join("")}</div>`;
+}
+function addSpendCustom(){
+  const v=prompt("결제 금액을 입력하세요 (원)", curShop.price ?? "");
+  if(v && !isNaN(+v)) addSpend(+v);
+}
+function setStar(n){
+  document.querySelectorAll("#starIn span").forEach((s,i)=>s.classList.toggle("f",i<n));
+  setTimeout(()=>{
+    curShop.rv.unshift({u:"독고다이 혼밥러(나)",lv:"Lv.2",s:n,t:"방금 체크인하고 남긴 인증 리뷰입니다. 혼밥 인프라 태그도 함께 업데이트했어요."});
+    state.pt+=50; syncPt();
+    $("#stReview").textContent=+$("#stReview").textContent+1;
+    toast("인증 리뷰 등록! +50P ⭐");
+    drawSheet();
+  },450);
+}
+function syncPt(){$("#ptView").textContent=won(state.pt);$("#stPt").textContent=won(state.pt);}
+
+/* ============ 가계부 ============ */
+function renderBook(){
+  const rem=state.goal-state.spent, pct=Math.min(100,Math.round(state.spent/state.goal*100));
+  $("#ringPct").textContent=pct+"%";
+  $("#ringBar").style.strokeDashoffset = 289-(289*pct/100);
+  $("#remView").textContent=won(rem);
+  const today=new Date(), daysLeft=new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-today.getDate()+1;
+  const perDay=Math.max(0,Math.floor(rem/daysLeft));
+  $("#bookMeta").innerHTML=`이번 달 목표 ${won(state.goal)}원 중 ${won(state.spent)}원 사용<br>남은 ${daysLeft}일 · 하루 <b>${won(perDay)}원</b>까지 OK`;
+  const recos=SHOPS.filter(s=>s.price!=null && s.price<=perDay).sort((a,b)=>b.score-a.score).slice(0,3);
+  $("#recoList").innerHTML = recos.length? recos.map(s=>`
+    <div class="reco" onclick="openSheet(${s.id})">
+      <div class="nm">${s.em} ${s.name} · ${won(s.price)}원</div>
+      <p>혼밥 지수 ${s.score}점 · 오늘 예산(${won(perDay)}원) 안에서 해결! 예산 적합도 ${Math.min(99,Math.round((perDay-s.price)/perDay*100)+60)}%</p>
+    </div>`).join("")
+    :`<div class="empty">오늘 예산에 맞는 매장이 없어요 😢<br>목표 식비를 조정하거나, 사랑방에서 <b>동행 N빵</b>을 구해보세요!</div>`;
+  $("#entryList").innerHTML = state.entries.map(e=>`
+    <div class="entry"><div class="em">${e.em}</div>
+      <div><div class="nm">${e.nm}</div><div class="dt">${e.dt}</div></div>
+      <div class="amt">-${won(e.amt)}원</div></div>`).join("");
+}
+function editGoal(){
+  const v=prompt("이번 달 목표 식비(원)를 입력하세요", state.goal);
+  if(v && !isNaN(+v) && +v>0){state.goal=+v;renderBook();toast("목표 식비를 수정했어요 ✏️");}
+}
+
+/* ============ 커뮤니티 ============ */
+const openCmts=new Set();
+
+function commTab(i,btn){
+  document.querySelectorAll(".subtabs button").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+  $("#commTipsWrap").style.display=i===0?"block":"none";
+  $("#commMates").style.display=i===1?"block":"none";
+}
+function renderComm(){
+  $("#commTips").innerHTML=TIPS.map(t=>`
+    <div class="post" id="post-${t.id}">
+      <div class="who"><span class="badge-dgd">독고다이</span>${esc(t.u)}<span class="lv">${esc(t.lv)}</span></div>
+      <h4>${esc(t.h)}</h4><p>${esc(t.p)}</p>
+      <div class="actbar">
+        <button class="act ${t.liked?'liked':''}" onclick="togLike(${t.id})">
+          ${t.liked?'❤️':'🤍'} 좋아요 <span class="n">${t.likes}</span></button>
+        <button class="act" onclick="togCmts(${t.id})">💬 댓글 <span class="n">${t.cmts.length}</span></button>
+        <button class="act" onclick="sharePost(${t.id})">📤 공유</button>
+      </div>
+      <div class="cwrap ${openCmts.has(t.id)?'on':''}" id="cw-${t.id}">
+        ${t.cmts.map(c=>`
+          <div class="cmt">
+            <div class="cu">${esc(c.u)}<span class="lv">${esc(c.lv)}</span></div>
+            <p>${esc(c.t)}</p>
+          </div>`).join("")}
+        <div class="cin">
+          <input id="ci-${t.id}" maxlength="120" placeholder="따뜻한 답글을 남겨주세요"
+            onkeydown="if(event.key==='Enter')addCmt(${t.id})">
+          <button onclick="addCmt(${t.id})">등록</button>
+        </div>
+      </div>
+    </div>`).join("");
+  $("#commMates").innerHTML=MATES.map((m,i)=>`
+    <div class="mate">
+      <div class="top"><h4>${esc(m.h)}</h4><span class="slot">${m.slot} 모집</span></div>
+      <p>${esc(m.p)}</p>
+      <button class="join ${m.done?'done':''}" onclick="joinMate(${i},this)">${m.done?'✅ 신청 완료':'동행 신청하기'}</button>
+    </div>`).join("");
+}
+function togLike(id){
+  const t=TIPS.find(t=>t.id===id);
+  t.liked=!t.liked;
+  t.likes+=t.liked?1:-1;
+  renderComm();
+  if(t.liked)toast("좋아요! 작성자에게 +5P가 적립돼요 ❤️");
+}
+function togCmts(id){
+  openCmts.has(id)?openCmts.delete(id):openCmts.add(id);
+  renderComm();
+  if(openCmts.has(id))setTimeout(()=>{const el=$("#ci-"+id);if(el)el.focus();},50);
+}
+function addCmt(id){
+  const inp=$("#ci-"+id);
+  const v=inp.value.trim();
+  if(!v){toast("답글 내용을 입력해주세요 ✏️");return;}
+  const t=TIPS.find(t=>t.id===id);
+  t.cmts.push({u:"독고다이 혼밥러(나)",lv:"Lv.2",t:v});
+  openCmts.add(id);
+  state.pt+=10;syncPt();
+  renderComm();
+  toast("답글 등록! +10P 💬");
+}
+function sharePost(id){
+  const t=TIPS.find(t=>t.id===id);
+  const text=`[혼TO밥 혼밥 팁] ${t.h}\n${t.p}\n— ${t.u} (${t.lv})`;
+  const url=location.href.split("#")[0]+"#post-"+id;
+  if(navigator.share){
+    navigator.share({title:"혼TO밥 · "+t.h,text,url})
+      .then(()=>toast("공유 완료! 📤"))
+      .catch(()=>{});
+  }else if(navigator.clipboard){
+    navigator.clipboard.writeText(text+"\n"+url)
+      .then(()=>toast("게시글이 클립보드에 복사됐어요 📋"))
+      .catch(()=>toast("복사에 실패했어요 😢"));
+  }else{
+    prompt("아래 내용을 복사해 공유하세요", text+" "+url);
+  }
+}
+function toggleComposer(show){
+  const box=$("#composerBox");
+  const next = show===false ? "none" : (box.style.display==="none"?"block":"none");
+  box.style.display=next;
+  if(next==="block")$("#cpTitle").focus();
+}
+function submitPost(){
+  const h=$("#cpTitle").value.trim(), p=$("#cpBody").value.trim();
+  if(!h||!p){toast("제목과 내용을 모두 입력해주세요 ✏️");return;}
+  TIPS.unshift({id:Date.now(),u:"독고다이 혼밥러(나)",lv:"독고다이 Lv.2",h,p,likes:0,liked:false,cmts:[]});
+  $("#cpTitle").value="";$("#cpBody").value="";
+  toggleComposer(false);
+  renderComm();
+  toast("팁이 등록됐어요! 채택되면 +200P 🏅");
+}
+function joinMate(i,btn){
+  if(MATES[i].done) return;
+  MATES[i].done=true;btn.classList.add("done");btn.textContent="✅ 신청 완료";
+  toast("동행 신청 완료! 매칭되면 알려드릴게요 🤝");
+}
+
+/* ============ 초기화 ============ */
+renderChips();renderMap();renderBook();renderComm();syncPt();
+initLocationAndMap();
+</script>
+</body>
+</html>
